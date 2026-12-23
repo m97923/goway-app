@@ -14,3 +14,6 @@ WICHTIG:
 - Die App ist eine frühe Testversion. Internetverbindung erforderlich.
 
 Dateien im Repository-Hauptordner ersetzen und anschließend GitHub Pages neu laden.
+
+
+E-Scooter-Kartenansicht: zeigt eine ungefähre Route mit Start- und Zielmarkierung. Keine Live-Verleihdaten oder Verfügbarkeitsanzeige. Die Routenberechnung nutzt Fahrrad-Routing als Näherung und bestätigt keine rechtliche Zulässigkeit.

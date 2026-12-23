@@ -176,7 +176,7 @@ async function searchScooterRoute(from, to) {
   // OpenStreetMap-based bicycle routing is used as an approximation only.
   // It is not a legal/safety validation for e-scooters.
   const coords = `${from.lon},${from.lat};${to.lon},${to.lat}`;
-  const url = `https://routing.openstreetmap.de/routed-bike/route/v1/driving/${coords}?overview=false&steps=false`;
+  const url = `https://routing.openstreetmap.de/routed-bike/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=false`;
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Der Routenplaner antwortet gerade nicht (HTTP ${response.status}).`);
   const data = await response.json();
@@ -196,9 +196,26 @@ function renderScooterResult(route, from, to, scooterType) {
       <p><strong>Ungefähre Fahrzeit:</strong> ${time}</p>
       <p><strong>Auswahl:</strong> ${escapeHtml(scooterType)}</p>
     </article>
+    <div id="scooterMap" class="scooter-map" role="region" aria-label="Karte der ungefähren Route"></div>
     <p><strong>Wichtig zur Route:</strong> Diese Strecke basiert auf einer Fahrrad-Routenberechnung und ist nur eine Orientierung. Sie prüft nicht automatisch, ob alle Wege für E-Scooter zugelassen oder sicher sind. Bitte beachte Verkehrszeichen und örtliche Regeln und prüfe den Weg vor Ort.</p>
-    <p>GoWay zeigt derzeit noch keine verfügbaren Leih-Scooter, Anbieter-Standorte oder tatsächlichen Mietpreise an. Dafür brauchen wir eine passende Datenfreigabe der Verleihanbieter.</p>
-    <p><small>Routenbasis: OpenStreetMap / routing.openstreetmap.de. Die Fahrzeit ist eine grobe Schätzung, keine Live-Angabe.</small></p>`);
+    <p>Die Karte zeigt nur die ungefähre Strecke mit Start und Ziel. Sie zeigt keine verfügbaren Leih-Scooter, Anbieter-Standorte oder Mietpreise.</p>
+    <p><small>Routenbasis: OpenStreetMap / routing.openstreetmap.de. Kartendarstellung: OpenStreetMap mit Leaflet. Die Fahrzeit ist eine grobe Schätzung, keine Live-Angabe.</small></p>`);
+  const mapElement = $("scooterMap");
+  if (mapElement && window.L && route.geometry?.coordinates?.length) {
+    const points = route.geometry.coordinates.map(([lon, lat]) => [lat, lon]);
+    const map = L.map(mapElement).setView(points[0], 14);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+    const line = L.polyline(points).addTo(map);
+    L.marker(points[0]).addTo(map).bindPopup("Start");
+    L.marker(points[points.length - 1]).addTo(map).bindPopup("Ziel");
+    map.fitBounds(line.getBounds(), {padding:[20,20]});
+    setTimeout(() => map.invalidateSize(), 100);
+  } else {
+    mapElement?.insertAdjacentHTML("beforeend", "<p>Karte konnte gerade nicht geladen werden. Die Streckenangaben stehen oben.</p>");
+  }
 }
 
 $("routeForm").addEventListener("submit", async event => {
