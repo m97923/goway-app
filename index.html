@@ -17,26 +17,32 @@
   </header>
   <main>
     <section class="intro">
-      <span class="eyebrow">ROUTENPLANER</span>
+      <span class="eyebrow">ROUTENPLANER FÜR DEUTSCHLAND</span>
       <h2>Wohin soll’s gehen?</h2>
-      <p>Vergleiche deine Möglichkeiten und finde einen passenden Weg.</p>
+      <p>Finde Adressen, Haltestellen und Verbindungen mit Bus und Bahn.</p>
     </section>
     <section class="panel">
       <form id="routeForm">
-        <label>Startpunkt<input id="start" required placeholder="z. B. Stuttgart Hauptbahnhof"></label>
-        <label>Ziel<input id="destination" required placeholder="z. B. Schlossplatz, Stuttgart"></label>
+        <label>Startpunkt
+          <input id="start" list="startSuggestions" required autocomplete="off" placeholder="z. B. Stuttgart Hauptbahnhof">
+          <datalist id="startSuggestions"></datalist>
+        </label>
+        <label>Ziel
+          <input id="destination" list="destinationSuggestions" required autocomplete="off" placeholder="z. B. Schlossplatz, Stuttgart">
+          <datalist id="destinationSuggestions"></datalist>
+        </label>
         <div class="two">
           <label>Datum<input id="date" type="date"></label>
-          <label>Uhrzeit<input id="time" type="time" value="12:30"></label>
+          <label>Uhrzeit<input id="time" type="time"></label>
         </div>
         <h3>Wie möchtest du reisen?</h3>
         <div class="modes">
           <label><input type="checkbox" name="mode" value="Bus" checked><span>🚌 Bus</span></label>
-          <label><input type="checkbox" name="mode" value="Bahn" checked><span>🚆 Bahn</span></label>
-          <label><input type="checkbox" name="mode" value="Zug"><span>🚄 Zug</span></label>
-          <label><input type="checkbox" name="mode" value="Auto" checked><span>🚗 Auto</span></label>
+          <label><input type="checkbox" name="mode" value="Bahn" checked><span>🚆 Regionalbahn/S-Bahn</span></label>
+          <label><input type="checkbox" name="mode" value="Zug" checked><span>🚄 Fernzug</span></label>
+          <label><input type="checkbox" name="mode" value="Auto"><span>🚗 Auto</span></label>
           <label><input type="checkbox" name="mode" value="Fahrrad"><span>🚲 Fahrrad</span></label>
-          <label><input type="checkbox" name="mode" value="Zu Fuß" checked><span>🚶 Zu Fuß</span></label>
+          <label><input type="checkbox" name="mode" value="Zu Fuß"><span>🚶 Zu Fuß</span></label>
         </div>
         <label>Was ist dir am wichtigsten?
           <select id="priority">
@@ -52,13 +58,13 @@
           <label>Personen<select id="people"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
           <label>BahnCard<select id="bahncard"><option>Nein</option><option>25</option><option>50</option><option>100</option></select></label>
         </div>
-        <button class="primary" type="submit">Möglichkeiten anzeigen <span>→</span></button>
+        <button class="primary" type="submit">Verbindungen suchen <span>→</span></button>
       </form>
     </section>
     <section id="results" class="panel results" hidden aria-live="polite"></section>
     <section class="notice">
-      <strong>Hinweis zur ersten Version</strong>
-      <p>Diese installierbare GoWay-Demo zeigt die App-Oberfläche und merkt sich deine letzte Eingabe auf diesem Gerät. Sie hat noch keine Live-Fahrpläne, Echtzeit-Verspätungen oder geprüften Ticketpreise. Deshalb erfindet sie keine Verbindungen. Diese Funktionen können später mit echten Fahrplandiensten verbunden werden.</p>
+      <strong>Wichtiger Hinweis</strong>
+      <p>Die Verbindungssuche nutzt Transitous (MOTIS) und verfügbare offene Fahrplandaten. Datenabdeckung und Echtzeitangaben können je nach Region und Verkehrsunternehmen unterschiedlich sein. Prüfe wichtige Fahrten vor der Abfahrt zusätzlich beim Verkehrsunternehmen. Ticketangaben in diesem Prototyp werden noch nicht in echte Ticketpreise oder Buchungen umgerechnet.</p>
     </section>
     <section class="saved panel">
       <h3>⭐ Gespeicherte Orte</h3>
@@ -66,7 +72,9 @@
       <button id="savePlaces" class="secondary" type="button">Start und Ziel speichern</button>
     </section>
   </main>
-  <footer>GoWay · Erste installierbare Demo</footer>
+  <footer>
+    GoWay · Frühe Testversion · Fahrplandaten: <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous-Datenquellen</a> · Kartendaten: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>
+  </footer>
   <script src="app.js"></script>
 </body>
 </html>

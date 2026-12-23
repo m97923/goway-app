@@ -1,32 +1,35 @@
-GOWAY – ERSTE INSTALLIERBARE DEMO
+GOWAY – ERSTE VERSION MIT ECHTER ÖPNV-VERBINDUNGSSUCHE
 
-Was enthalten ist:
-- Responsive Web-App für Samsung/Android und Computer
-- Auswahl von Start, Ziel, Verkehrsmitteln, Priorität und Ticketangaben
+Enthalten:
+- Responsive Web-App / PWA-Grundgerüst
+- Adress- und Haltestellensuche über Transitous / MOTIS
+- Verbindungssuche für Bus, Straßenbahn, U-Bahn, S-Bahn, Regional- und Fernzüge
+- Anzeige von Fahrten, Zeiten, Umstiegen und einzelnen Fahrtabschnitten
 - Lokales Speichern der letzten Suche und gespeicherter Orte
-- PWA-Grundgerüst für Installation auf dem Startbildschirm
-- Offline-Grundgerüst (nach dem ersten Laden)
 
-WICHTIG:
-Dies ist eine Demo-Oberfläche, noch kein echter Fahrplanauskunftsdienst.
-Es gibt keine Live-Verbindungen, Echtzeit-Verspätungen oder echten Ticketpreise.
-Bitte verlasse dich für Fahrten noch auf offizielle Fahrplanauskünfte.
+WICHTIGE GRENZEN:
+- Dies ist weiterhin ein früher Prototyp.
+- Auto-, Fahrrad- und reine Fußrouten sind noch nicht angebunden.
+- Ticketangaben werden gespeichert/angezeigt, aber noch nicht zur Preisberechnung oder Buchung verwendet.
+- Keine Garantie für Vollständigkeit oder Verfügbarkeit von Echtzeitdaten.
+- Transitous wird ehrenamtlich betrieben und arbeitet nach Best-Effort. Prüfe wichtige Fahrten vor Abfahrt beim Verkehrsunternehmen.
+- Die Transitous-API ist laut Nutzungsregeln für nicht-kommerzielle Open-Source-Projekte vorgesehen. Vor einer öffentlichen, dauerhaften Nutzung müssen die API-Nutzungsregeln, Lizenz- und Kontaktanforderungen geprüft werden.
 
-INSTALLATION AUF SAMSUNG:
-1. Die Dateien müssen über eine HTTPS-Adresse im Internet bereitgestellt werden.
-2. Öffne diese Adresse in Chrome auf deinem Samsung-Handy.
-3. Tippe auf das Menü (drei Punkte) und wähle „App installieren“ oder
-   „Zum Startbildschirm hinzufügen“.
-4. Danach erscheint GoWay wie eine App auf deinem Startbildschirm.
+DATENQUELLEN / ATTRIBUTION:
+- Transitous: https://transitous.org/sources/
+- OpenStreetMap: https://www.openstreetmap.org/copyright
+- API-Dokumentation: https://transitous.org/api/
 
-AUF DEM COMPUTER:
-Öffne die veröffentlichte HTTPS-Adresse in Chrome oder Edge. Über das
-Installationssymbol in der Adressleiste kannst du sie als App installieren.
+INSTALLATION:
+1. Dateien über HTTPS bereitstellen (z. B. GitHub Pages).
+2. In Chrome öffnen.
+3. Über das Browser-Menü „App installieren“ oder „Zum Startbildschirm hinzufügen“ auswählen.
 
-VERÖFFENTLICHEN:
-Du kannst den Ordner z. B. über GitHub Pages oder einen anderen HTTPS-Webhost
-veröffentlichen. Die Dateien müssen im Web-Stammverzeichnis liegen.
-Eine spätere echte Fahrplanintegration braucht einen passenden Datenanbieter
-und gegebenenfalls einen sicheren Server für API-Schlüssel.
+DATEIEN:
+- index.html: Aufbau
+- style.css: Aussehen
+- app.js: Verhalten und Verbindungssuche
+- manifest.webmanifest: App-Installationsdaten
+- sw.js: Offline-Grundgerüst
 
-Für Änderungen: index.html = Aufbau, style.css = Aussehen, app.js = Verhalten.
+Hinweis: Der Service Worker kann alte Dateien zwischenspeichern. Nach dem Aktualisieren kann es nötig sein, die Seite einmal neu zu laden oder den Browser-Cache der installierten Web-App zu aktualisieren.

@@ -1,34 +1,240 @@
 const $ = id => document.getElementById(id);
+const API = "https://api.transitous.org/api";
 let installEvent;
+const geocodeCache = new Map();
+const suggestionTimers = {};
+
 const today = new Date();
 $("date").value = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}-${String(today.getDate()).padStart(2,"0")}`;
 
 window.addEventListener("beforeinstallprompt", event => {
-  event.preventDefault(); installEvent = event; $("install").hidden = false;
+  event.preventDefault();
+  installEvent = event;
+  $("install").hidden = false;
 });
 $("install").addEventListener("click", async () => {
   if (!installEvent) return;
-  installEvent.prompt(); await installEvent.userChoice; installEvent = null; $("install").hidden = true;
+  installEvent.prompt();
+  await installEvent.userChoice;
+  installEvent = null;
+  $("install").hidden = true;
 });
 
-$("routeForm").addEventListener("submit", event => {
-  event.preventDefault();
-  const modes = [...document.querySelectorAll('input[name="mode"]:checked')].map(x => x.value);
-  const start = $("start").value.trim(), destination = $("destination").value.trim();
-  if (!modes.length) { alert("Bitte wähle mindestens eine Reiseart aus."); return; }
-  const ticket = $("ticket").value;
-  const transitSelected = modes.some(m => ["Bus","Bahn","Zug"].includes(m));
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+  }[c]));
+}
+
+function localDateTime(date, time) {
+  // Date constructed in the device's local time zone; API receives ISO date-time.
+  return new Date(`${date}T${time}:00`).toISOString();
+}
+
+function formatTime(value) {
+  if (!value) return "Zeit unbekannt";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "Zeit unbekannt";
+  return new Intl.DateTimeFormat("de-DE", {hour:"2-digit", minute:"2-digit"}).format(d);
+}
+
+function formatDuration(seconds) {
+  const mins = Math.max(0, Math.round((Number(seconds) || 0) / 60));
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return h ? `${h} Std. ${m} Min.` : `${m} Min.`;
+}
+
+async function geocode(query) {
+  const key = query.trim().toLocaleLowerCase("de");
+  if (geocodeCache.has(key)) return geocodeCache.get(key);
+  const url = new URL(`${API}/v1/geocode`);
+  url.searchParams.set("text", query.trim());
+  url.searchParams.set("language", "de");
+  url.searchParams.set("type", "ADDRESS,PLACE,STOP");
+  url.searchParams.set("numResults", "8");
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Ortssuche fehlgeschlagen (HTTP ${response.status}).`);
+  const data = await response.json();
+  if (!Array.isArray(data)) throw new Error("Die Ortssuche hat eine unerwartete Antwort geliefert.");
+  geocodeCache.set(key, data);
+  return data;
+}
+
+function attachSuggestions(inputId, listId) {
+  const input = $(inputId);
+  input.addEventListener("input", () => {
+    clearTimeout(suggestionTimers[inputId]);
+    const query = input.value.trim();
+    if (query.length < 3) return;
+    suggestionTimers[inputId] = setTimeout(async () => {
+      try {
+        const matches = await geocode(query);
+        const list = $(listId);
+        list.replaceChildren();
+        matches.forEach(match => {
+          const option = document.createElement("option");
+          option.value = match.name || "";
+          option.label = `${match.name || ""}${match.type === "STOP" ? " · Haltestelle" : match.type === "ADDRESS" ? " · Adresse" : ""}`;
+          list.appendChild(option);
+        });
+      } catch (_) {
+        // Suggestions are optional; the full search will show a helpful error if needed.
+      }
+    }, 450);
+  });
+}
+attachSuggestions("start", "startSuggestions");
+attachSuggestions("destination", "destinationSuggestions");
+
+function selectedPlace(matches, typedText) {
+  if (!matches.length) return null;
+  const exact = matches.find(m => (m.name || "").toLocaleLowerCase("de") === typedText.trim().toLocaleLowerCase("de"));
+  return exact || matches[0];
+}
+
+function modeLabel(mode) {
+  const names = {
+    WALK:"Zu Fuß", FOOT:"Zu Fuß", BUS:"Bus", COACH:"Fernbus", TRAM:"Straßenbahn",
+    SUBWAY:"U-Bahn", SUBURBAN:"S-Bahn", RAIL:"Zug", REGIONAL_RAIL:"Regionalbahn",
+    REGIONAL_FAST_RAIL:"Regional-Express", HIGHSPEED_RAIL:"ICE / Hochgeschwindigkeitszug",
+    LONG_DISTANCE:"Fernzug", NIGHT_RAIL:"Nachtzug", FERRY:"Fähre",
+    FUNICULAR:"Standseilbahn", AERIAL_LIFT:"Seilbahn"
+  };
+  return names[mode] || mode || "Verkehrsmittel";
+}
+
+function renderLeg(leg) {
+  const mode = modeLabel(leg.mode);
+  const from = leg.from?.name || "Start";
+  const to = leg.to?.name || "Ziel";
+  const isTransit = !["WALK","FOOT","BIKE","CAR"].includes(leg.mode);
+  const service = leg.displayName || leg.routeShortName || "";
+  const direction = leg.headsign ? `Richtung ${leg.headsign}` : "";
+  const operator = leg.agencyName || "";
+  const details = [service, direction, operator].filter(Boolean).join(" · ");
+  return `<li class="journey-leg">
+    <strong>${escapeHtml(mode)}${details ? " · " + escapeHtml(details) : ""}</strong>
+    <div>${escapeHtml(formatTime(leg.startTime))} · ${escapeHtml(from)}</div>
+    <div>${escapeHtml(formatTime(leg.endTime))} · ${escapeHtml(to)}</div>
+    ${isTransit && leg.realTime === true ? '<small>Realtime-Information ist vorhanden</small>' : ""}
+  </li>`;
+}
+
+function renderItinerary(item, index) {
+  const legs = Array.isArray(item.legs) ? item.legs : [];
+  const start = formatTime(item.startTime);
+  const end = formatTime(item.endTime);
+  const duration = formatDuration(item.duration);
+  const transfers = Number(item.transfers ?? 0);
+  return `<article class="journey-option">
+    <h3>Verbindung ${index + 1}</h3>
+    <p><strong>${escapeHtml(start)} – ${escapeHtml(end)}</strong> · ${escapeHtml(duration)} · ${transfers} Umstieg(e)</p>
+    <ol>${legs.map(renderLeg).join("")}</ol>
+  </article>`;
+}
+
+function buildTransitModes(selected) {
+  const modes = new Set();
+  if (selected.includes("Bus")) ["BUS","COACH"].forEach(x => modes.add(x));
+  if (selected.includes("Bahn")) ["TRAM","SUBWAY","SUBURBAN","REGIONAL_RAIL","REGIONAL_FAST_RAIL","FUNICULAR"].forEach(x => modes.add(x));
+  if (selected.includes("Zug")) ["RAIL","HIGHSPEED_RAIL","LONG_DISTANCE","NIGHT_RAIL","REGIONAL_RAIL","REGIONAL_FAST_RAIL"].forEach(x => modes.add(x));
+  return [...modes];
+}
+
+function showMessage(html) {
   $("results").hidden = false;
-  $("results").innerHTML = `
-    <h3>Deine Suche ist bereit</h3>
-    <p><strong>${escapeHtml(start)}</strong> → <strong>${escapeHtml(destination)}</strong></p>
-    <div>${modes.map(m=>`<span class="tag">${m}</span>`).join("")}</div>
-    <p>Priorität: <strong>${escapeHtml($("priority").value)}</strong> · ${$("date").value} um ${$("time").value} · ${$("people").value} Person(en)</p>
-    <p>Ticketangabe: <strong>${escapeHtml(ticket)}</strong>${$("bahncard").value!=="Nein" ? " · BahnCard "+$("bahncard").value : ""}</p>
-    <p>${transitSelected ? "Für Bus und Bahn werden in der nächsten Ausbaustufe echte Fahrplandaten und passende Ticketanbieter angebunden." : "Du hast keine öffentlichen Verkehrsmittel ausgewählt – deshalb werden hier auch keine ÖPNV-Tickets angezeigt."}</p>
-    <p><strong>Wichtig:</strong> Es werden noch keine echten Verbindungen berechnet. Die Demo speichert deine Suche nur lokal auf diesem Gerät.</p>`;
-  localStorage.setItem("goway-last-search", JSON.stringify({start,destination,modes,priority:$("priority").value,ticket}));
-  $("results").scrollIntoView({behavior:"smooth",block:"start"});
+  $("results").innerHTML = html;
+  $("results").scrollIntoView({behavior:"smooth", block:"start"});
+}
+
+$("routeForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const startText = $("start").value.trim();
+  const destinationText = $("destination").value.trim();
+  const selected = [...document.querySelectorAll('input[name="mode"]:checked')].map(x => x.value);
+  const transitModes = buildTransitModes(selected);
+
+  if (!selected.length) {
+    alert("Bitte wähle mindestens eine Reiseart aus.");
+    return;
+  }
+  if (!transitModes.length) {
+    showMessage(`<h3>Diese Reiseart kommt als Nächstes</h3>
+      <p>Die echte Verbindungssuche für Bus und Bahn ist jetzt der erste Entwicklungsschritt. Auto, Fahrrad und reine Fußwege werden in einer späteren Ausbaustufe ergänzt. Wähle bitte Bus, Regionalbahn/S-Bahn oder Fernzug aus.</p>`);
+    return;
+  }
+
+  const button = $("routeForm").querySelector('button[type="submit"]');
+  const oldText = button.textContent;
+  button.disabled = true;
+  button.textContent = "Suche läuft …";
+  showMessage("<h3>Wir suchen Verbindungen …</h3><p>GoWay sucht passende Adressen, Haltestellen und Fahrten. Das kann einen Moment dauern.</p>");
+
+  try {
+    const [fromMatches, toMatches] = await Promise.all([geocode(startText), geocode(destinationText)]);
+    const from = selectedPlace(fromMatches, startText);
+    const to = selectedPlace(toMatches, destinationText);
+    if (!from || !to) {
+      showMessage(`<h3>Ort nicht gefunden</h3><p>Bitte prüfe Start und Ziel. Versuche es mit einem genaueren Haltestellennamen, einer Adresse oder einem Bahnhof.</p>`);
+      return;
+    }
+
+    const query = new URLSearchParams();
+    query.set("fromPlace", `${from.lat},${from.lon}`);
+    query.set("toPlace", `${to.lat},${to.lon}`);
+    query.set("time", localDateTime($("date").value, $("time").value || "12:30"));
+    query.set("arriveBy", "false");
+    query.set("timetableView", "true");
+    query.set("searchWindow", "3600");
+    query.set("numItineraries", "5");
+    query.set("maxItineraries", "5");
+    query.set("maxTransfers", "5");
+    query.set("transitModes", transitModes.join(","));
+    query.set("preTransitModes", "WALK");
+    query.set("postTransitModes", "WALK");
+    query.set("detailedLegs", "true");
+    query.set("detailedTransfers", "true");
+    query.set("realtimeMode", "REALTIME");
+    query.set("language", "de");
+
+    const response = await fetch(`${API}/v6/plan?${query.toString()}`);
+    if (!response.ok) {
+      throw new Error(`Die Fahrplanauskunft antwortet gerade nicht (HTTP ${response.status}). Bitte versuche es später erneut.`);
+    }
+    const result = await response.json();
+    const itineraries = Array.isArray(result.itineraries) ? result.itineraries : [];
+    const direct = Array.isArray(result.direct) ? result.direct : [];
+    const all = [...itineraries, ...direct];
+
+    if (!all.length) {
+      showMessage(`<h3>Keine Verbindung gefunden</h3>
+        <p>Für <strong>${escapeHtml(from.name)}</strong> nach <strong>${escapeHtml(to.name)}</strong> wurde mit den ausgewählten Verkehrsmitteln keine passende Verbindung gefunden.</p>
+        <p>Versuche eine andere Uhrzeit oder prüfe die Schreibweise der Orte. Die Datenabdeckung kann regional unterschiedlich sein.</p>`);
+      return;
+    }
+
+    const ticketText = $("ticket").value;
+    const note = `Ticketangabe: ${escapeHtml(ticketText)} · ${escapeHtml($("people").value)} Person(en)${$("bahncard").value !== "Nein" ? " · BahnCard " + escapeHtml($("bahncard").value) : ""}. Diese Angaben werden noch nicht zur Preisberechnung verwendet.`;
+    const priorityText = $("priority").value;
+    showMessage(`<h3>Gefundene Verbindungen</h3>
+      <p><strong>${escapeHtml(from.name)}</strong> → <strong>${escapeHtml(to.name)}</strong></p>
+      <p>Sortierwunsch: ${escapeHtml(priorityText)}. Die API-Ergebnisse sind Fahrplanvorschläge; GoWay sortiert sie in dieser ersten Version noch nicht zuverlässig nach Ticketpreis oder Umweltwirkung.</p>
+      ${all.slice(0, 5).map(renderItinerary).join("")}
+      <p>${note}</p>
+      <p><small>Fahrplandaten über Transitous. Echtzeitdaten werden nur angezeigt, wenn der jeweilige Datenanbieter sie liefert. Bitte wichtige Fahrten vor Abfahrt beim Verkehrsunternehmen prüfen.</small></p>`);
+
+    localStorage.setItem("goway-last-search", JSON.stringify({
+      start:startText, destination:destinationText, modes:selected,
+      date:$("date").value, time:$("time").value, priority:priorityText, ticket:ticketText
+    }));
+  } catch (error) {
+    showMessage(`<h3>Die Suche hat nicht geklappt</h3><p>${escapeHtml(error.message || "Unbekannter Fehler")}</p>
+      <p>Prüfe deine Internetverbindung und versuche es erneut. Wenn es wieder passiert, können wir den Fehler gemeinsam untersuchen.</p>`);
+  } finally {
+    button.disabled = false;
+    button.innerHTML = 'Verbindungen suchen <span>→</span>';
+  }
 });
 
 $("savePlaces").addEventListener("click", () => {
@@ -41,6 +247,8 @@ function showSaved(){
   const p=JSON.parse(localStorage.getItem("goway-places")||"{}");
   $("savedText").textContent = p.start||p.destination ? `Start: ${p.start||"–"} · Ziel: ${p.destination||"–"}` : "Noch keine gespeicherten Orte.";
 }
-function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 showSaved();
-if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(()=>{});
+
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
