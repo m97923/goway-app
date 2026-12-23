@@ -1,0 +1,11 @@
+{
+  "name": "GoWay – Routenplaner",
+  "short_name": "GoWay",
+  "description": "Dein persönlicher Routenplaner.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f6fb",
+  "theme_color": "#14213d",
+  "icons": [{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
