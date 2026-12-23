@@ -172,49 +172,52 @@ function ticketAdvice(selected, ticketStatus) {
 }
 
 
-async function searchScooterRoute(from, to) {
-  // OpenStreetMap-based bicycle routing is used as an approximation only.
-  // It is not a legal/safety validation for e-scooters.
+async function searchScooterRoute(startText, destinationText) {
+  showMessage("<h3>Wir berechnen deine E-Scooter-Strecke …</h3><p>GoWay sucht die Orte und eine passende Fahrrad-Routen-Näherung.</p>");
+  const [fromMatches, toMatches] = await Promise.all([geocode(startText), geocode(destinationText)]);
+  const from = selectedPlace(fromMatches, startText);
+  const to = selectedPlace(toMatches, destinationText);
+  if (!from || !to) {
+    showMessage("<h3>Ort nicht gefunden</h3><p>Bitte gib Start und Ziel genauer ein, zum Beispiel mit Stadt oder Postleitzahl.</p>");
+    return;
+  }
   const coords = `${from.lon},${from.lat};${to.lon},${to.lat}`;
-  const url = `https://routing.openstreetmap.de/routed-bike/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=false`;
+  const url = `https://routing.openstreetmap.de/routed-bike/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true`;
   const response = await fetch(url);
-  if (!response.ok) throw new Error(`Der Routenplaner antwortet gerade nicht (HTTP ${response.status}).`);
+  if (!response.ok) throw new Error(`Der Routenserver antwortet gerade nicht (HTTP ${response.status}). Bitte später erneut versuchen.`);
   const data = await response.json();
-  if (data.code !== "Ok" || !data.routes?.length) throw new Error("Für diese Strecke wurde keine passende Näherungsroute gefunden.");
-  return data.routes[0];
-}
-
-function renderScooterResult(route, from, to, scooterType) {
-  const km = (route.distance / 1000).toFixed(1).replace(".", ",");
-  // Use a cautious planning estimate rather than presenting bicycle ETA as scooter ETA.
-  const minutes = Math.round((route.distance / 1000) / 15 * 60);
-  const time = minutes < 60 ? `${minutes} Min.` : `${Math.floor(minutes/60)} Std. ${minutes%60} Min.`;
-  showMessage(`<h3>🛴 E-Scooter-Strecke gefunden</h3>
+  if (data.code !== "Ok" || !data.routes?.length) throw new Error("Für diese Orte wurde keine E-Scooter-Näherungsroute gefunden.");
+  const route = data.routes[0];
+  const km = route.distance / 1000;
+  // Approximation at 15 km/h, not a live or legally verified travel time.
+  const minutes = Math.max(1, Math.round((route.distance / 1000 / 15) * 60));
+  const mapId = "scooterMap";
+  showMessage(`
+    <h3>🛴 Ungefähre E-Scooter-Route gefunden</h3>
     <p><strong>${escapeHtml(from.name)}</strong> → <strong>${escapeHtml(to.name)}</strong></p>
-    <article class="journey-option">
-      <p><strong>Entfernung:</strong> ${km} km</p>
-      <p><strong>Ungefähre Fahrzeit:</strong> ${time}</p>
-      <p><strong>Auswahl:</strong> ${escapeHtml(scooterType)}</p>
-    </article>
-    <div id="scooterMap" class="scooter-map" role="region" aria-label="Karte der ungefähren Route"></div>
-    <p><strong>Wichtig zur Route:</strong> Diese Strecke basiert auf einer Fahrrad-Routenberechnung und ist nur eine Orientierung. Sie prüft nicht automatisch, ob alle Wege für E-Scooter zugelassen oder sicher sind. Bitte beachte Verkehrszeichen und örtliche Regeln und prüfe den Weg vor Ort.</p>
-    <p>Die Karte zeigt nur die ungefähre Strecke mit Start und Ziel. Sie zeigt keine verfügbaren Leih-Scooter, Anbieter-Standorte oder Mietpreise.</p>
-    <p><small>Routenbasis: OpenStreetMap / routing.openstreetmap.de. Kartendarstellung: OpenStreetMap mit Leaflet. Die Fahrzeit ist eine grobe Schätzung, keine Live-Angabe.</small></p>`);
-  const mapElement = $("scooterMap");
-  if (mapElement && window.L && route.geometry?.coordinates?.length) {
-    const points = route.geometry.coordinates.map(([lon, lat]) => [lat, lon]);
-    const map = L.map(mapElement).setView(points[0], 14);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    <div class="scooter-stats">
+      <span><strong>${km.toLocaleString("de-DE",{maximumFractionDigits:1})} km</strong><small>Entfernung</small></span>
+      <span><strong>ca. ${minutes} Min.</strong><small>Fahrzeit-Schätzung</small></span>
+      <span><strong>${escapeHtml($("scooterType").value)}</strong><small>Auswahl</small></span>
+    </div>
+    <div id="${mapId}" class="route-map" role="img" aria-label="Karte der ungefähren E-Scooter-Route"></div>
+    <p class="scooter-warning"><strong>Bitte beachten:</strong> Die Route basiert auf einer Fahrrad-Routenberechnung. Sie ist keine bestätigte E-Scooter-Route und prüft nicht automatisch, ob Straßen, Wege oder Abschnitte für E-Scooter zugelassen sind. Beachte Beschilderung und örtliche Regeln.</p>
+    <p>GoWay zeigt derzeit keine freien Leih-Scooter, Anbieter-Standorte oder Mietpreise an. Dafür sind aktuelle Daten bzw. eine Freigabe des jeweiligen Verleihdienstes nötig.</p>
+    <p><small>Routenbasis: OpenStreetMap / routing.openstreetmap.de. Die Fahrzeit ist eine grobe Schätzung.</small></p>
+  `);
+  if (window.L) {
+    const map = L.map(mapId);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
     }).addTo(map);
-    const line = L.polyline(points).addTo(map);
-    L.marker(points[0]).addTo(map).bindPopup("Start");
-    L.marker(points[points.length - 1]).addTo(map).bindPopup("Ziel");
-    map.fitBounds(line.getBounds(), {padding:[20,20]});
+    const line = L.geoJSON(route.geometry, {style:{weight:5}}).addTo(map);
+    L.marker([from.lat, from.lon]).addTo(map).bindPopup("Start: " + escapeHtml(from.name));
+    L.marker([to.lat, to.lon]).addTo(map).bindPopup("Ziel: " + escapeHtml(to.name));
+    map.fitBounds(line.getBounds(), {padding:[24,24]});
     setTimeout(() => map.invalidateSize(), 100);
   } else {
-    mapElement?.insertAdjacentHTML("beforeend", "<p>Karte konnte gerade nicht geladen werden. Die Streckenangaben stehen oben.</p>");
+    $(mapId).innerHTML = "Die Kartenbibliothek konnte nicht geladen werden. Die Streckenberechnung ist trotzdem erfolgt.";
   }
 }
 
@@ -229,32 +232,29 @@ $("routeForm").addEventListener("submit", async event => {
     alert("Bitte wähle mindestens eine Reiseart aus.");
     return;
   }
-  if (!transitModes.length) {
-    if (selected.length === 1 && selected.includes("E-Scooter")) {
-      const button = $("routeForm").querySelector('button[type="submit"]');
-      button.disabled = true;
-      button.textContent = "E-Scooter-Route wird gesucht …";
-      showMessage("<h3>Wir suchen eine E-Scooter-Strecke …</h3><p>GoWay sucht zuerst die beiden Orte und berechnet dann eine ungefähre Route.</p>");
-      try {
-        const [fromMatches, toMatches] = await Promise.all([geocode(startText), geocode(destinationText)]);
-        const from = selectedPlace(fromMatches, startText);
-        const to = selectedPlace(toMatches, destinationText);
-        if (!from || !to) {
-          showMessage("<h3>Ort nicht gefunden</h3><p>Bitte gib Start und Ziel genauer ein, zum Beispiel mit Stadt oder Straßenname.</p>");
-          return;
-        }
-        const route = await searchScooterRoute(from, to);
-        renderScooterResult(route, from, to, $("scooterType").value);
-      } catch (error) {
-        showMessage(`<h3>Die E-Scooter-Suche hat nicht geklappt</h3><p>${escapeHtml(error.message || "Unbekannter Fehler")}</p><p>Prüfe deine Internetverbindung und versuche es erneut.</p>`);
-      } finally {
-        button.disabled = false;
-        button.innerHTML = 'Verbindungen suchen <span>→</span>';
-      }
-      return;
+  if (selected.length === 1 && selected.includes("E-Scooter")) {
+    const button = $("routeForm").querySelector('button[type="submit"]');
+    button.disabled = true;
+    button.textContent = "Suche läuft …";
+    try {
+      await searchScooterRoute(startText, destinationText);
+    } catch (error) {
+      showMessage(`<h3>E-Scooter-Suche fehlgeschlagen</h3><p>${escapeHtml(error.message || "Unbekannter Fehler")}</p><p>Prüfe deine Internetverbindung und versuche es erneut.</p>`);
+    } finally {
+      button.disabled = false;
+      button.innerHTML = 'Verbindungen suchen <span>→</span>';
     }
+    return;
+  }
+
+  if (selected.includes("E-Scooter") && selected.length > 1) {
+    showMessage("<h3>E-Scooter einzeln testen</h3><p>Bitte wähle für diese Testversion nur E-Scooter aus. Die Kombination mit Bus und Bahn wird noch nicht gemeinsam berechnet.</p>");
+    return;
+  }
+
+  if (!transitModes.length) {
     showMessage(`<h3>Diese Reiseart kommt als Nächstes</h3>
-      <p>Die Verbindungssuche ist derzeit für Bus und Bahn verfügbar. Auto, Fahrrad und reine Fußwege können noch nicht als vollständige Route berechnet werden. Für eine eigenständige E-Scooter-Route wähle bitte nur E-Scooter aus. Eine Kombination mit Bus oder Bahn wird noch nicht als durchgehende Reise geplant.</p>`);
+      <p>Die echte Verbindungssuche ist derzeit für Bus und Bahn verfügbar. Auto, Fahrrad, E-Scooter und reine Fußwege können noch nicht als vollständige Route berechnet werden. Du kannst sie bereits auswählen; für eine Fahrplanauskunft wähle bitte zusätzlich Bus oder Bahn.</p>`);
     return;
   }
 

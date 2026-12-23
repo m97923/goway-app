@@ -8,8 +8,8 @@
   <title>GoWay – Routenplaner</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 </head>
 <body>
   <header class="top">
@@ -20,7 +20,7 @@
     <section class="intro">
       <span class="eyebrow">ROUTENPLANER FÜR DEUTSCHLAND</span>
       <h2>Wohin soll’s gehen?</h2>
-      <p>Finde Adressen, Haltestellen und Routen mit Bus, Bahn und E-Scooter.</p>
+      <p>Plane Fahrten mit Bus und Bahn oder berechne eine ungefähre E-Scooter-Strecke.</p>
     </section>
     <section class="panel">
       <form id="routeForm">
@@ -78,9 +78,9 @@
     </section>
   </main>
   <footer>
-    GoWay · Frühe Testversion · E-Scooter-Routen: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Fahrplandaten: <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous-Datenquellen</a> · Kartendaten: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>
+    GoWay · Frühe Testversion · Fahrplandaten: <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous-Datenquellen</a> · Kartendaten: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>
   </footer>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="app.js"></script>
 </body>
 </html>
