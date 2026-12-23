@@ -86,6 +86,11 @@ function attachSuggestions(inputId, listId) {
 }
 attachSuggestions("start", "startSuggestions");
 attachSuggestions("destination", "destinationSuggestions");
+document.querySelectorAll('input[name="mode"]').forEach(input => {
+  input.addEventListener("change", () => {
+    $("scooterTypeLabel").hidden = !document.querySelector('input[name="mode"][value="E-Scooter"]').checked;
+  });
+});
 
 function selectedPlace(matches, typedText) {
   if (!matches.length) return null;
@@ -148,6 +153,24 @@ function showMessage(html) {
   $("results").scrollIntoView({behavior:"smooth", block:"start"});
 }
 
+function ticketAdvice(selected, ticketStatus) {
+  if (ticketStatus !== "Noch kein Ticket") {
+    return `<section class="ticket-advice"><h3>Dein vorhandenes Ticket</h3>
+      <p>Du hast angegeben: <strong>${escapeHtml(ticketStatus)}</strong>. Prüfe vor der Fahrt, ob es für die gesamte Strecke, die gewählte Zugart und alle Personen gilt. GoWay kann die Gültigkeit noch nicht automatisch prüfen.</p></section>`;
+  }
+  const usesRail = selected.includes("Bahn") || selected.includes("Zug");
+  const usesBus = selected.includes("Bus");
+  let links = "";
+  if (usesRail) links += `<li><a href="https://www.bahn.de/buchung" target="_blank" rel="noopener">Fahrkarten bei der Deutschen Bahn suchen</a></li>`;
+  if (usesBus) links += `<li>Für den lokalen Bus: Kaufe das Ticket beim Verkehrsverbund oder Verkehrsunternehmen der gewählten Strecke. GoWay kann den zuständigen Anbieter noch nicht automatisch bestimmen.</li>`;
+  if (!usesRail && !usesBus) return `<section class="ticket-advice"><h3>Kein ÖPNV-Ticket nötig</h3><p>Für die ausgewählten Verkehrsmittel zeigt GoWay derzeit keinen ÖPNV-Ticketkauf an.</p></section>`;
+  return `<section class="ticket-advice"><h3>Du hast noch kein Ticket</h3>
+    <p>Hier kannst du nach einem passenden Ticket suchen. Prüfe vor dem Kauf Strecke, Datum, Zugart und Gültigkeit.</p>
+    <ul>${links}</ul>
+    <p><a href="https://www.bahn.de/angebot/pendler/deutschland-ticket" target="_blank" rel="noopener">Informationen zum Deutschlandticket</a></p>
+    <p><small>Der Kauf und die Bezahlung erfolgen ausschließlich auf der Website des jeweiligen Anbieters. GoWay kauft nichts automatisch.</small></p></section>`;
+}
+
 $("routeForm").addEventListener("submit", async event => {
   event.preventDefault();
   const startText = $("start").value.trim();
@@ -161,7 +184,7 @@ $("routeForm").addEventListener("submit", async event => {
   }
   if (!transitModes.length) {
     showMessage(`<h3>Diese Reiseart kommt als Nächstes</h3>
-      <p>Die echte Verbindungssuche für Bus und Bahn ist jetzt der erste Entwicklungsschritt. Auto, Fahrrad und reine Fußwege werden in einer späteren Ausbaustufe ergänzt. Wähle bitte Bus, Regionalbahn/S-Bahn oder Fernzug aus.</p>`);
+      <p>Die echte Verbindungssuche ist derzeit für Bus und Bahn verfügbar. Auto, Fahrrad, E-Scooter und reine Fußwege können noch nicht als vollständige Route berechnet werden. Du kannst sie bereits auswählen; für eine Fahrplanauskunft wähle bitte zusätzlich Bus oder Bahn.</p>`);
     return;
   }
 
@@ -222,6 +245,8 @@ $("routeForm").addEventListener("submit", async event => {
       <p>Sortierwunsch: ${escapeHtml(priorityText)}. Die API-Ergebnisse sind Fahrplanvorschläge; GoWay sortiert sie in dieser ersten Version noch nicht zuverlässig nach Ticketpreis oder Umweltwirkung.</p>
       ${all.slice(0, 5).map(renderItinerary).join("")}
       <p>${note}</p>
+      ${selected.includes("E-Scooter") ? `<p><strong>E-Scooter:</strong> ${escapeHtml($("scooterType").value)} ausgewählt. Die Scooter-Strecke und verfügbare Leihfahrzeuge werden noch nicht in die Route eingerechnet.</p>` : ""}
+      ${ticketAdvice(selected, ticketText)}
       <p><small>Fahrplandaten über Transitous. Echtzeitdaten werden nur angezeigt, wenn der jeweilige Datenanbieter sie liefert. Bitte wichtige Fahrten vor Abfahrt beim Verkehrsunternehmen prüfen.</small></p>`);
 
     localStorage.setItem("goway-last-search", JSON.stringify({

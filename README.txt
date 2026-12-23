@@ -33,3 +33,4 @@ DATEIEN:
 - sw.js: Offline-Grundgerüst
 
 Hinweis: Der Service Worker kann alte Dateien zwischenspeichern. Nach dem Aktualisieren kann es nötig sein, die Seite einmal neu zu laden oder den Browser-Cache der installierten Web-App zu aktualisieren.
+\nNeue Testversion: E-Scooter-Auswahl (noch ohne echte Scooter-Routen-/Verfügbarkeitsdaten) und Hinweise/Links zur externen Ticketbuchung. GoWay berechnet keine Ticketpreise und verarbeitet keine Zahlungen.\n

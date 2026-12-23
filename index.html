@@ -43,12 +43,16 @@
           <label><input type="checkbox" name="mode" value="Auto"><span>🚗 Auto</span></label>
           <label><input type="checkbox" name="mode" value="Fahrrad"><span>🚲 Fahrrad</span></label>
           <label><input type="checkbox" name="mode" value="Zu Fuß"><span>🚶 Zu Fuß</span></label>
+          <label><input type="checkbox" name="mode" value="E-Scooter"><span>🛴 E-Scooter</span></label>
         </div>
         <label>Was ist dir am wichtigsten?
           <select id="priority">
             <option>Am günstigsten</option><option>Am schnellsten</option>
             <option>Wenig Umstiege</option><option>Am umweltfreundlichsten</option>
           </select>
+        </label>
+        <label id="scooterTypeLabel" hidden>Welchen E-Scooter möchtest du nutzen?
+          <select id="scooterType"><option>Eigenen E-Scooter</option><option>Leih-E-Scooter</option></select>
         </label>
         <h3>Dein Ticket</h3>
         <label>Hast du schon ein Ticket?
@@ -64,7 +68,7 @@
     <section id="results" class="panel results" hidden aria-live="polite"></section>
     <section class="notice">
       <strong>Wichtiger Hinweis</strong>
-      <p>Die Verbindungssuche nutzt Transitous (MOTIS) und verfügbare offene Fahrplandaten. Datenabdeckung und Echtzeitangaben können je nach Region und Verkehrsunternehmen unterschiedlich sein. Prüfe wichtige Fahrten vor der Abfahrt zusätzlich beim Verkehrsunternehmen. Ticketangaben in diesem Prototyp werden noch nicht in echte Ticketpreise oder Buchungen umgerechnet.</p>
+      <p>Die Verbindungssuche nutzt Transitous (MOTIS) und verfügbare offene Fahrplandaten. Datenabdeckung und Echtzeitangaben können je nach Region und Verkehrsunternehmen unterschiedlich sein. Prüfe wichtige Fahrten vor der Abfahrt zusätzlich beim Verkehrsunternehmen. GoWay berechnet noch keine Ticketpreise und nimmt keine Zahlungen entgegen. Ticketlinks führen zu externen Anbietern.</p>
     </section>
     <section class="saved panel">
       <h3>⭐ Gespeicherte Orte</h3>
