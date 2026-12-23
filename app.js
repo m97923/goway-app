@@ -171,6 +171,36 @@ function ticketAdvice(selected, ticketStatus) {
     <p><small>Der Kauf und die Bezahlung erfolgen ausschließlich auf der Website des jeweiligen Anbieters. GoWay kauft nichts automatisch.</small></p></section>`;
 }
 
+
+async function searchScooterRoute(from, to) {
+  // OpenStreetMap-based bicycle routing is used as an approximation only.
+  // It is not a legal/safety validation for e-scooters.
+  const coords = `${from.lon},${from.lat};${to.lon},${to.lat}`;
+  const url = `https://routing.openstreetmap.de/routed-bike/route/v1/driving/${coords}?overview=false&steps=false`;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Der Routenplaner antwortet gerade nicht (HTTP ${response.status}).`);
+  const data = await response.json();
+  if (data.code !== "Ok" || !data.routes?.length) throw new Error("Für diese Strecke wurde keine passende Näherungsroute gefunden.");
+  return data.routes[0];
+}
+
+function renderScooterResult(route, from, to, scooterType) {
+  const km = (route.distance / 1000).toFixed(1).replace(".", ",");
+  // Use a cautious planning estimate rather than presenting bicycle ETA as scooter ETA.
+  const minutes = Math.round((route.distance / 1000) / 15 * 60);
+  const time = minutes < 60 ? `${minutes} Min.` : `${Math.floor(minutes/60)} Std. ${minutes%60} Min.`;
+  showMessage(`<h3>🛴 E-Scooter-Strecke gefunden</h3>
+    <p><strong>${escapeHtml(from.name)}</strong> → <strong>${escapeHtml(to.name)}</strong></p>
+    <article class="journey-option">
+      <p><strong>Entfernung:</strong> ${km} km</p>
+      <p><strong>Ungefähre Fahrzeit:</strong> ${time}</p>
+      <p><strong>Auswahl:</strong> ${escapeHtml(scooterType)}</p>
+    </article>
+    <p><strong>Wichtig zur Route:</strong> Diese Strecke basiert auf einer Fahrrad-Routenberechnung und ist nur eine Orientierung. Sie prüft nicht automatisch, ob alle Wege für E-Scooter zugelassen oder sicher sind. Bitte beachte Verkehrszeichen und örtliche Regeln und prüfe den Weg vor Ort.</p>
+    <p>GoWay zeigt derzeit noch keine verfügbaren Leih-Scooter, Anbieter-Standorte oder tatsächlichen Mietpreise an. Dafür brauchen wir eine passende Datenfreigabe der Verleihanbieter.</p>
+    <p><small>Routenbasis: OpenStreetMap / routing.openstreetmap.de. Die Fahrzeit ist eine grobe Schätzung, keine Live-Angabe.</small></p>`);
+}
+
 $("routeForm").addEventListener("submit", async event => {
   event.preventDefault();
   const startText = $("start").value.trim();
@@ -183,8 +213,31 @@ $("routeForm").addEventListener("submit", async event => {
     return;
   }
   if (!transitModes.length) {
+    if (selected.length === 1 && selected.includes("E-Scooter")) {
+      const button = $("routeForm").querySelector('button[type="submit"]');
+      button.disabled = true;
+      button.textContent = "E-Scooter-Route wird gesucht …";
+      showMessage("<h3>Wir suchen eine E-Scooter-Strecke …</h3><p>GoWay sucht zuerst die beiden Orte und berechnet dann eine ungefähre Route.</p>");
+      try {
+        const [fromMatches, toMatches] = await Promise.all([geocode(startText), geocode(destinationText)]);
+        const from = selectedPlace(fromMatches, startText);
+        const to = selectedPlace(toMatches, destinationText);
+        if (!from || !to) {
+          showMessage("<h3>Ort nicht gefunden</h3><p>Bitte gib Start und Ziel genauer ein, zum Beispiel mit Stadt oder Straßenname.</p>");
+          return;
+        }
+        const route = await searchScooterRoute(from, to);
+        renderScooterResult(route, from, to, $("scooterType").value);
+      } catch (error) {
+        showMessage(`<h3>Die E-Scooter-Suche hat nicht geklappt</h3><p>${escapeHtml(error.message || "Unbekannter Fehler")}</p><p>Prüfe deine Internetverbindung und versuche es erneut.</p>`);
+      } finally {
+        button.disabled = false;
+        button.innerHTML = 'Verbindungen suchen <span>→</span>';
+      }
+      return;
+    }
     showMessage(`<h3>Diese Reiseart kommt als Nächstes</h3>
-      <p>Die echte Verbindungssuche ist derzeit für Bus und Bahn verfügbar. Auto, Fahrrad, E-Scooter und reine Fußwege können noch nicht als vollständige Route berechnet werden. Du kannst sie bereits auswählen; für eine Fahrplanauskunft wähle bitte zusätzlich Bus oder Bahn.</p>`);
+      <p>Die Verbindungssuche ist derzeit für Bus und Bahn verfügbar. Auto, Fahrrad und reine Fußwege können noch nicht als vollständige Route berechnet werden. Für eine eigenständige E-Scooter-Route wähle bitte nur E-Scooter aus. Eine Kombination mit Bus oder Bahn wird noch nicht als durchgehende Reise geplant.</p>`);
     return;
   }
 
